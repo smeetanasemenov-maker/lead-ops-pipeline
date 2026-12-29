@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: leadops
       POSTGRES_USER: leadops
@@ -12,12 +13,14 @@ services:
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U leadops -d leadops"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U leadops -d leadops"]
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 10s
   n8n:
-    image: n8nio/n8n:latest
+    image: n8nio/n8n:1.88.0
+    restart: unless-stopped
     ports:
       - "127.0.0.1:5678:5678"
     environment:
@@ -25,23 +28,36 @@ services:
       N8N_PORT: 5678
       N8N_PROTOCOL: http
       N8N_SECURE_COOKIE: "false"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
       GENERIC_TIMEZONE: Europe/Moscow
+      HUBSPOT_ACCESS_TOKEN: ${HUBSPOT_ACCESS_TOKEN:-}
+      HUBSPOT_DEAL_PIPELINE: ${HUBSPOT_DEAL_PIPELINE:-default}
+      HUBSPOT_DEAL_STAGE: ${HUBSPOT_DEAL_STAGE:-appointmentscheduled}
+    depends_on:
+      postgres:
+        condition: service_healthy
     volumes:
       - n8n_data:/home/node/.n8n
       - ./n8n/workflows:/workflows:ro
   app:
     build: .
+    restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${PORT:-3000}:${PORT:-3000}"
     environment:
-      PORT: 3000
-      DATABASE_URL: postgres://leadops:${POSTGRES_PASSWORD:-leadops_local}@postgres:5432/leadops
+      PORT: ${PORT:-3000}
+      DATABASE_URL: postgres://leadops@postgres:5432/leadops
+      PGPASSWORD: ${POSTGRES_PASSWORD:-leadops_local}
+      ALLOW_LOCAL_FALLBACK: ${ALLOW_LOCAL_FALLBACK:-false}
       HUBSPOT_MODE: ${HUBSPOT_MODE:-mock}
       HUBSPOT_ACCESS_TOKEN: ${HUBSPOT_ACCESS_TOKEN:-}
       HUBSPOT_DEAL_PIPELINE: ${HUBSPOT_DEAL_PIPELINE:-default}
       HUBSPOT_DEAL_STAGE: ${HUBSPOT_DEAL_STAGE:-appointmentscheduled}
       FORWARD_TO_N8N: ${FORWARD_TO_N8N:-false}
       N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/lead-intake}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy

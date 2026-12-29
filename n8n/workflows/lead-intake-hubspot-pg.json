@@ -17,7 +17,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first().json.body || $input.first().json;\nconst freeDomains = new Set(['gmail.com','yahoo.com','hotmail.com','outlook.com','mail.ru','yandex.ru','icloud.com']);\n\nconst full_name = String(input.full_name || '').trim();\nconst email = String(input.email || '').trim().toLowerCase();\nconst company = String(input.company || '').trim();\nconst role = String(input.role || '').trim();\nconst company_size = ['1-20','21-50','51-200','201-500','500+'].includes(input.company_size) ? input.company_size : '1-20';\nconst monthly_leads = Math.max(0, parseInt(input.monthly_leads || 0, 10) || 0);\nconst utm_source = String(input.utm_source || 'direct').trim() || 'direct';\nconst utm_medium = String(input.utm_medium || 'none').trim() || 'none';\nconst utm_campaign = String(input.utm_campaign || 'organic').trim() || 'organic';\nconst notes = String(input.notes || '').trim();\nconst honeypot = String(input.website || '').trim();\n\nconst emailValid = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);\nif (honeypot || !full_name || !company || !emailValid) {\n  return [{ json: { valid: false, error: 'Validation failed: full_name, company, and valid email are required.' } }];\n}\n\nconst email_domain = email.split('@')[1];\nconst sizeScore = { '1-20': 10, '21-50': 20, '51-200': 30, '201-500': 40, '500+': 45 }[company_size] || 10;\nconst roleScore = /c[ -]?level|\\b(?:vp|head|director|founder|chief|ceo|cto|cfo|coo|cmo|cro)\\b/i.test(role) ? 25 : /manager|lead/i.test(role) ? 15 : 8;\nconst volumeScore = monthly_leads >= 2000 ? 20 : monthly_leads >= 500 ? 15 : monthly_leads >= 100 ? 10 : 5;\nconst domainBonus = !freeDomains.has(email_domain) ? 10 : 0;\nconst icp_score = Math.min(100, sizeScore + roleScore + volumeScore + domainBonus);\n\nconst segment = ['500+', '201-500'].includes(company_size) ? 'Enterprise' : company_size === '51-200' ? 'Mid-Market' : 'SMB';\nconst priority = icp_score >= 75 ? 'Hot' : icp_score >= 50 ? 'Warm' : 'Nurture';\nconst routing_owner = segment === 'Enterprise' ? 'AE Enterprise Team' : segment === 'Mid-Market' ? 'AE Mid-Market Team' : 'SDR Inbound Queue';\n\nconst parts = full_name.split(/\\s+/);\nconst firstname = parts.shift() || full_name;\nconst lastname = parts.join(' ');\n\nreturn [{ json: {\n  valid: true,\n  full_name, firstname, lastname, email, email_domain, company, role,\n  company_size, monthly_leads, utm_source, utm_medium, utm_campaign, notes,\n  icp_score, segment, priority, routing_owner\n} }];"
+        "jsCode": "const input = $input.first().json.body || $input.first().json;\nconst freeDomains = new Set(['gmail.com','yahoo.com','hotmail.com','outlook.com','mail.ru','yandex.ru','icloud.com']);\nconst UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst INT4_MAX = 2147483647;\n\nconst str = (v, max = 254) => (typeof v === 'string' ? v.replace(/\\u0000/g, '').trim().slice(0, max) : '');\nconst id = typeof input.id === 'string' && UUID_RE.test(input.id.trim()) ? input.id.trim() : null;\nconst full_name = str(input.full_name);\nconst email = str(input.email).toLowerCase();\nconst company = str(input.company);\nconst role = str(input.role);\nconst company_size = ['1-20','21-50','51-200','201-500','500+'].includes(input.company_size) ? input.company_size : '1-20';\nconst parsedLeads = Number(input.monthly_leads ?? 0);\nconst monthly_leads = Number.isSafeInteger(parsedLeads) && parsedLeads >= 0 && parsedLeads <= INT4_MAX ? parsedLeads : -1;\nconst utm_source = str(input.utm_source) || 'direct';\nconst utm_medium = str(input.utm_medium) || 'none';\nconst utm_campaign = str(input.utm_campaign) || 'organic';\nconst notes = str(input.notes, 5000);\nconst honeypot = str(input.website);\n\nconst emailValid = /^[^\\s@\\x00-\\x1f]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$/i.test(email);\nif (honeypot || !full_name || !company || !emailValid || monthly_leads < 0) {\n  return [{ json: { valid: false, error: 'Validation failed: full_name, company, valid email, and valid monthly_leads are required.' } }];\n}\n\nconst email_domain = email.split('@')[1];\nconst sizeScore = { '1-20': 10, '21-50': 20, '51-200': 30, '201-500': 40, '500+': 45 }[company_size] || 10;\nconst roleScore = /c[ -]?level|\\b(?:vp|head|director|founder|chief|ceo|cto|cfo|coo|cmo|cro)\\b/i.test(role) ? 25 : /manager|lead/i.test(role) ? 15 : 8;\nconst volumeScore = monthly_leads >= 2000 ? 20 : monthly_leads >= 500 ? 15 : monthly_leads >= 100 ? 10 : 5;\nconst domainBonus = !freeDomains.has(email_domain) ? 10 : 0;\nconst icp_score = Math.min(100, sizeScore + roleScore + volumeScore + domainBonus);\n\nconst segment = ['500+', '201-500'].includes(company_size) ? 'Enterprise' : company_size === '51-200' ? 'Mid-Market' : 'SMB';\nconst priority = icp_score >= 75 ? 'Hot' : icp_score >= 50 ? 'Warm' : 'Nurture';\nconst routing_owner = segment === 'Enterprise' ? 'AE Enterprise Team' : segment === 'Mid-Market' ? 'AE Mid-Market Team' : 'SDR Inbound Queue';\n\nconst parts = full_name.split(/\\s+/);\nconst firstname = parts.shift() || full_name;\nconst lastname = parts.join(' ');\n\nreturn [{ json: {\n  valid: true, id,\n  full_name, firstname, lastname, email, email_domain, company, role,\n  company_size, monthly_leads, utm_source, utm_medium, utm_campaign, notes,\n  icp_score, segment, priority, routing_owner\n} }];"
       },
       "id": "node-validate-score",
       "name": "Validate & Score Lead",
@@ -62,13 +62,18 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ properties: { email: $json.email, firstname: $json.firstname, lastname: $json.lastname, company: $json.company, jobtitle: $json.role } }) }}",
-        "options": {}
+        "options": {
+          "timeout": 6000
+        }
       },
       "id": "node-hubspot-contact",
       "name": "HubSpot Create Contact",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "continueOnFail": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "position": [980, 220]
     },
     {
@@ -90,22 +95,27 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ properties: { dealname: $('Validate & Score Lead').item.json.company + ' — Inbound', pipeline: $env.HUBSPOT_DEAL_PIPELINE || 'default', dealstage: $env.HUBSPOT_DEAL_STAGE || 'appointmentscheduled', description: 'ICP ' + $('Validate & Score Lead').item.json.icp_score + '; ' + $('Validate & Score Lead').item.json.segment + '; ' + $('Validate & Score Lead').item.json.routing_owner } }) }}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ properties: { dealname: $('Validate & Score Lead').item.json.company + ' — Inbound', pipeline: $env.HUBSPOT_DEAL_PIPELINE || 'default', dealstage: $env.HUBSPOT_DEAL_STAGE || 'appointmentscheduled', description: 'ICP ' + $('Validate & Score Lead').item.json.icp_score + '; ' + $('Validate & Score Lead').item.json.segment + '; ' + $('Validate & Score Lead').item.json.routing_owner }, ...($('HubSpot Create Contact').item.json.id ? { associations: [{ to: { id: $('HubSpot Create Contact').item.json.id }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 3 }] }] } : {}) }) }}",
+        "options": {
+          "timeout": 6000
+        }
       },
       "id": "node-hubspot-deal",
       "name": "HubSpot Create Deal",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "continueOnFail": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "position": [1220, 220]
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO leads (\n  email, email_domain, full_name, company, role, company_size, monthly_leads,\n  utm_source, utm_medium, utm_campaign, notes,\n  icp_score, segment, priority, routing_owner,\n  hubspot_contact_id, hubspot_deal_id, hubspot_mode, sync_status, updated_at\n) VALUES (\n  $1, $2, $3, $4, $5, $6, $7,\n  $8, $9, $10, $11,\n  $12, $13, $14, $15,\n  $16, $17, 'live', $18, NOW()\n)\nON CONFLICT (email) DO UPDATE SET\n  full_name = EXCLUDED.full_name,\n  company = EXCLUDED.company,\n  role = EXCLUDED.role,\n  company_size = EXCLUDED.company_size,\n  monthly_leads = EXCLUDED.monthly_leads,\n  icp_score = EXCLUDED.icp_score,\n  segment = EXCLUDED.segment,\n  priority = EXCLUDED.priority,\n  routing_owner = EXCLUDED.routing_owner,\n  hubspot_contact_id = COALESCE(EXCLUDED.hubspot_contact_id, leads.hubspot_contact_id),\n  hubspot_deal_id = COALESCE(EXCLUDED.hubspot_deal_id, leads.hubspot_deal_id),\n  sync_status = EXCLUDED.sync_status,\n  updated_at = NOW()\nRETURNING id, email, icp_score, segment, priority, routing_owner, hubspot_contact_id, hubspot_deal_id, sync_status;",
+        "query": "INSERT INTO leads (\n  id, email, email_domain, full_name, company, role, company_size, monthly_leads,\n  utm_source, utm_medium, utm_campaign, notes,\n  icp_score, segment, priority, routing_owner,\n  hubspot_contact_id, hubspot_deal_id, hubspot_mode, sync_status, updated_at\n) VALUES (\n  COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8,\n  $9, $10, $11, $12,\n  $13, $14, $15, $16,\n  $17, $18, 'live', $19, NOW()\n)\nON CONFLICT (email) DO UPDATE SET\n  full_name = EXCLUDED.full_name,\n  company = EXCLUDED.company,\n  role = EXCLUDED.role,\n  company_size = EXCLUDED.company_size,\n  monthly_leads = EXCLUDED.monthly_leads,\n  icp_score = EXCLUDED.icp_score,\n  segment = EXCLUDED.segment,\n  priority = EXCLUDED.priority,\n  routing_owner = EXCLUDED.routing_owner,\n  hubspot_contact_id = COALESCE(EXCLUDED.hubspot_contact_id, leads.hubspot_contact_id),\n  hubspot_deal_id = COALESCE(EXCLUDED.hubspot_deal_id, leads.hubspot_deal_id),\n  hubspot_mode = 'live',\n  sync_status = EXCLUDED.sync_status,\n  updated_at = NOW()\nRETURNING id, email, icp_score, segment, priority, routing_owner, hubspot_contact_id, hubspot_deal_id, hubspot_mode, sync_status;",
         "options": {
-          "queryReplacement": "={{ [\n  $('Validate & Score Lead').item.json.email,\n  $('Validate & Score Lead').item.json.email_domain,\n  $('Validate & Score Lead').item.json.full_name,\n  $('Validate & Score Lead').item.json.company,\n  $('Validate & Score Lead').item.json.role,\n  $('Validate & Score Lead').item.json.company_size,\n  $('Validate & Score Lead').item.json.monthly_leads,\n  $('Validate & Score Lead').item.json.utm_source,\n  $('Validate & Score Lead').item.json.utm_medium,\n  $('Validate & Score Lead').item.json.utm_campaign,\n  $('Validate & Score Lead').item.json.notes,\n  $('Validate & Score Lead').item.json.icp_score,\n  $('Validate & Score Lead').item.json.segment,\n  $('Validate & Score Lead').item.json.priority,\n  $('Validate & Score Lead').item.json.routing_owner,\n  $('HubSpot Create Contact').item.json.id || null,\n  $('HubSpot Create Deal').item.json.id || null,\n  $('HubSpot Create Contact').item.json.id ? 'synced' : 'failed'\n] }}"
+          "queryReplacement": "={{ [\n  $('Validate & Score Lead').item.json.id || null,\n  $('Validate & Score Lead').item.json.email,\n  $('Validate & Score Lead').item.json.email_domain,\n  $('Validate & Score Lead').item.json.full_name,\n  $('Validate & Score Lead').item.json.company,\n  $('Validate & Score Lead').item.json.role,\n  $('Validate & Score Lead').item.json.company_size,\n  $('Validate & Score Lead').item.json.monthly_leads,\n  $('Validate & Score Lead').item.json.utm_source,\n  $('Validate & Score Lead').item.json.utm_medium,\n  $('Validate & Score Lead').item.json.utm_campaign,\n  $('Validate & Score Lead').item.json.notes,\n  $('Validate & Score Lead').item.json.icp_score,\n  $('Validate & Score Lead').item.json.segment,\n  $('Validate & Score Lead').item.json.priority,\n  $('Validate & Score Lead').item.json.routing_owner,\n  $('HubSpot Create Contact').item.json.id || null,\n  $('HubSpot Create Deal').item.json.id || null,\n  ($('HubSpot Create Contact').item.json.id && $('HubSpot Create Deal').item.json.id) ? 'synced' : 'failed'\n] }}"
         }
       },
       "id": "node-pg-upsert-lead",
@@ -142,6 +152,23 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $('Postgres Upsert Lead').item.json.sync_status }}",
+              "value2": "synced"
+            }
+          ]
+        }
+      },
+      "id": "node-if-synced",
+      "name": "Is Synced?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1940, 220]
+    },
+    {
+      "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify({ status: 'ok', lead: $('Postgres Upsert Lead').item.json }) }}",
         "options": {
@@ -152,7 +179,21 @@
       "name": "Respond Success",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1940, 220]
+      "position": [2180, 140]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'error', message: 'HubSpot CRM sync failed', lead: $('Postgres Upsert Lead').item.json }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "node-respond-crm-error",
+      "name": "Respond CRM Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2180, 320]
     },
     {
       "parameters": {
@@ -203,7 +244,13 @@
     },
     "Postgres Log Event": {
       "main": [
-        [{ "node": "Respond Success", "type": "main", "index": 0 }]
+        [{ "node": "Is Synced?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Is Synced?": {
+      "main": [
+        [{ "node": "Respond Success", "type": "main", "index": 0 }],
+        [{ "node": "Respond CRM Error", "type": "main", "index": 0 }]
       ]
     }
   },

@@ -505,6 +505,16 @@ tbody tr:hover {
   color: var(--ok-ink);
 }
 
+.tag-pending {
+  background: var(--warm-bg);
+  color: var(--warm-ink);
+}
+
+.tag-failed {
+  background: var(--hot-bg);
+  color: var(--hot-ink);
+}
+
 .events-panel {
   margin-top: 20px;
   border-top: 1px solid var(--border);
